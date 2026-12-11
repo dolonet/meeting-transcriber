@@ -59,16 +59,20 @@ final class MicMuteObserver: @unchecked Sendable {
         return value
     }
 
-    private func state(_ element: AXUIElement) -> MicMuteTimeline.State {
+    private func state(_ element: AXUIElement, identifier: String) -> MicMuteTimeline.State {
         guard let enabled = attribute(element, kAXEnabledAttribute) as? Bool, enabled else { return .unknown }
         let role = attribute(element, kAXRoleAttribute) as? String ?? ""
-        let identifier = attribute(element, kAXIdentifierAttribute) as? String ?? ""
-        let value: String = if bundleID == "ru.yandex.desktop.telemost" {
-            (attribute(element, kAXValueAttribute) as? Int).map(String.init) ?? ""
-        } else {
-            attribute(element, kAXTitleAttribute) as? String ?? ""
+        if bundleID == "ru.yandex.desktop.telemost", role == kAXCheckBoxRole {
+            let value = (attribute(element, kAXValueAttribute) as? Int).map(String.init) ?? ""
+            return MicMuteTimeline.state(bundleID: bundleID, role: role, identifier: identifier, value: value)
         }
-        return MicMuteTimeline.state(bundleID: bundleID, role: role, identifier: identifier, value: value)
+        let title = attribute(element, kAXTitleAttribute) as? String ?? ""
+        let description = bundleID == "ru.yandex.desktop.telemost" && role == kAXButtonRole
+            ? attribute(element, kAXDescriptionAttribute) as? String ?? ""
+            : ""
+        return MicMuteTimeline.state(
+            bundleID: bundleID, role: role, identifier: identifier, value: title, description: description
+        )
     }
 
     private struct ElementKey: Hashable {
@@ -106,7 +110,7 @@ final class MicMuteObserver: @unchecked Sendable {
             guard visited.insert(ElementKey(element: element)).inserted else { continue }
             let identifier = attribute(element, kAXIdentifierAttribute) as? String ?? ""
             if identifier == "onMuteAudio:" || identifier.hasSuffix("MainConferenceView.ControlPanelWidget.microphoneButton") {
-                let found = state(element)
+                let found = state(element, identifier: identifier)
                 guard found != .unknown else { return .unknown }
                 if candidate != nil, result != found { return .unknown }
                 candidate = element
