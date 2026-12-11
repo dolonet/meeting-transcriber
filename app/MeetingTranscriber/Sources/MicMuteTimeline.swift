@@ -21,10 +21,25 @@ struct MicMuteTimeline: Codable, Sendable {
         self.observations = observations
     }
 
-    static func state(bundleID: String, role: String, identifier: String, value: String) -> State {
-        if bundleID == "ru.yandex.desktop.telemost", role == "AXCheckBox",
+    static func state(
+        bundleID: String, role: String, identifier: String, value: String, description: String = ""
+    ) -> State {
+        if bundleID == "ru.yandex.desktop.telemost",
            identifier.hasSuffix("MainConferenceView.ControlPanelWidget.microphoneButton") {
-            return value == "0" ? .unmuted : value == "1" ? .muted : .unknown
+            switch role {
+            case "AXCheckBox":
+                return value == "0" ? .unmuted : value == "1" ? .muted : .unknown
+            case "AXButton":
+                // New Telemost uses a plain button without AXValue. Its label
+                // describes the next action, not the current microphone state.
+                let titleState = telemostButtonState(action: value)
+                let descriptionState = telemostButtonState(action: description)
+                if titleState == .unknown { return descriptionState }
+                if descriptionState == .unknown || descriptionState == titleState { return titleState }
+                return .unknown
+            default:
+                return .unknown
+            }
         }
         if bundleID == "us.zoom.xos", role == "AXMenuItem", identifier == "onMuteAudio:" {
             switch value {
@@ -34,5 +49,13 @@ struct MicMuteTimeline: Codable, Sendable {
             }
         }
         return .unknown
+    }
+
+    private static func telemostButtonState(action: String) -> State {
+        switch action.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        case "turn off microphone", "выключить микрофон", "mute": return .unmuted
+        case "turn on microphone", "включить микрофон", "unmute": return .muted
+        default: return .unknown
+        }
     }
 }
