@@ -673,12 +673,13 @@ The overlay lives over the *currently active* animation (idle, recording, transc
 
 New sidecars carry `micMutePolicy` and `micMute`. For app + microphone captures,
 `confirmed-unmuted-v1` records read-only Accessibility observations of the local
-Zoom menu action (`onMuteAudio:`) or Telemost microphone checkbox. Unsupported
-apps, disabled or missing controls, conflicts, slow scans and missing permission
-produce `unknown`. A fresh AX tree is read every 250 ms; no previous unmuted state
-is reused. The enabled Zoom audio action is required: a visible but disabled
-command cannot authorise audio. Menu titles are explicitly allowlisted; other
-locales fail closed.
+Zoom menu action (`onMuteAudio:`) or the current Telemost microphone control.
+Both poll every 250 ms. Telemost limits discovery to the active window and
+reuses a control for up to two seconds while it still belongs to that window.
+Each poll reads the current state from the control. Disabled or missing controls,
+conflicts, slow scans and missing permission produce `unknown`. The recorder
+logs counts by reason when the recording ends. The Zoom action must be enabled.
+Both apps fail closed when button or menu labels are unrecognised.
 
 `micMute` contains `schemaVersion: 1`, `clock: "microphone-seconds"`, `bundleID`
 and `observations: [{timeSeconds, state}]`. Times use hardware host time relative
