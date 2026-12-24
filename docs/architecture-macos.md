@@ -689,6 +689,13 @@ backwards jumps invalidate the origin; an invalid/missing origin yields an empty
 timeline. Recovery without observations also yields an empty timeline for dual
 tracks. Single-source recordings explicitly use `not-applicable`.
 
+Dual-source startup begins recording the app while the microphone opens on the
+bounded engine queue. If the microphone attempt expires, the app track keeps
+recording. Each track keeps its first-frame clock. The sidecar includes the app
+track’s `appStartedAt` and flags a requested microphone that produced no frames.
+While recording, an extended `unknown` mute state and a failed mic capture
+produce separate notifications. A confirmed mute is expected silence.
+
 The recorder preserves raw audio. The Notum importer must be upgraded to accept
 v2 + v3 **before** installing this writer. It masks the microphone before upload,
 allowing only continuous unmuted runs with observation gaps <=0.75 s, eroded by

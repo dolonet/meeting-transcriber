@@ -53,8 +53,15 @@ struct ChannelHealthMonitor {
         self.channels = channels
     }
 
-    mutating func update(micDBFS: Double, appDBFS: Double, now: Date) -> ChannelHealthEvent? {
+    mutating func update(micDBFS: Double, appDBFS: Double, now: Date,
+                         callMicrophoneMuted: Bool = false) -> ChannelHealthEvent? {
+        if callMicrophoneMuted, episode?.channel == .mic {
+            let wasStarted = episode?.started == true
+            episode = nil
+            if wasStarted { return .recovered(channel: .mic) }
+        }
         let asymmetric = asymmetricChannel(micDBFS: micDBFS, appDBFS: appDBFS)
+        if callMicrophoneMuted, asymmetric == .mic { return nil }
 
         guard let channel = asymmetric else {
             return handleNonAsymmetricTick(micDBFS: micDBFS, appDBFS: appDBFS)

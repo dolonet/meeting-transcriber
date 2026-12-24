@@ -12,6 +12,15 @@ import XCTest
 final class RestartArbiterTests: XCTestCase {
     // MARK: - Launching attempts
 
+    func testInitialMicAttemptHasTheSameDeadlineAndRejectsLateCommit() {
+        var arbiter = RestartArbiter()
+        XCTAssertEqual(arbiter.handle(.startRequested), .launchAttempt(generation: 1))
+        XCTAssertEqual(arbiter.handle(.attemptTimedOut(generation: 1)), .giveUp)
+        XCTAssertFalse(arbiter.mayCreateOutputFile)
+        XCTAssertEqual(arbiter.handle(.attemptReturned(generation: 1, succeeded: true)), .rejectStale)
+        XCTAssertEqual(arbiter.handle(.stopRequested), .sealAndSkipEngine)
+    }
+
     func testDeviceChangeWhileCapturingLaunchesFirstAttempt() {
         var arbiter = RestartArbiter()
         XCTAssertEqual(arbiter.handle(.startSucceeded), .ignore)

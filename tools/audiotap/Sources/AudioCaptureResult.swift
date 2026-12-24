@@ -17,6 +17,7 @@ public struct AudioCaptureResult: Sendable {
     public let micDelay: TimeInterval
     /// Hardware host-clock anchor of sample zero in the raw mic WAV.
     public let micTimelineOriginSeconds: Double?
+    public let appTimelineOriginSeconds: Double?
 
     /// A `public` struct's synthesized memberwise init is only `internal`, so
     /// other modules can't construct one — declare it `public` to complete the
@@ -28,6 +29,7 @@ public struct AudioCaptureResult: Sendable {
         actualChannels: Int,
         micDelay: TimeInterval,
         micTimelineOriginSeconds: Double? = nil,
+        appTimelineOriginSeconds: Double? = nil,
     ) {
         self.appAudioFileURL = appAudioFileURL
         self.micAudioFileURL = micAudioFileURL
@@ -35,6 +37,7 @@ public struct AudioCaptureResult: Sendable {
         self.actualChannels = actualChannels
         self.micDelay = micDelay
         self.micTimelineOriginSeconds = micTimelineOriginSeconds
+        self.appTimelineOriginSeconds = appTimelineOriginSeconds
     }
 }
 
@@ -80,6 +83,7 @@ extension AudioCaptureResult {
             actualChannels: app.channels > 0 ? app.channels : configured.channels,
             micDelay: micDelay,
             micTimelineOriginSeconds: mic.recorded ? mic.timelineOriginSeconds : nil,
+            appTimelineOriginSeconds: app.firstFrameTicks > 0 ? machTicksToSeconds(app.firstFrameTicks) : nil,
         )
     }
 }

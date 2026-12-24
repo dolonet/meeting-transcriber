@@ -11,4 +11,5 @@ struct RecordingResult {
     /// a meeting spanning a sleep would skew the anchor) — this is exact.
     let recordingStartDate: Date
     var micMute: MicMuteTimeline?
+    var appStartedAt: Date?
 }

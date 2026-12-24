@@ -56,6 +56,9 @@ final class ChannelHealthController {
     @ObservationIgnored private var silentRecordingMonitor: SilentRecordingMonitor
 
     @ObservationIgnored private var levelMonitorTask: Task<Void, Never>?
+    @ObservationIgnored private var unknownMuteSince: Date?
+    @ObservationIgnored private var muteWarningSent = false
+    @ObservationIgnored private var microphoneFailureWarningSent = false
 
     /// Which channels the recording being watched actually opened. Set by
     /// `start(source:recorderProvider:)`; the levels alone cannot say, because
@@ -133,6 +136,9 @@ final class ChannelHealthController {
     func stop() {
         levelMonitorTask?.cancel()
         levelMonitorTask = nil
+        unknownMuteSince = nil
+        muteWarningSent = false
+        microphoneFailureWarningSent = false
         channelHealthMonitor.reset()
         silentRecordingMonitor.reset()
         micSilentActive = false
@@ -182,7 +188,28 @@ final class ChannelHealthController {
         let mic = recorder.micLevelDBFS
         let app = recorder.appLevelDBFS
 
-        let event = channelHealthMonitor.update(micDBFS: mic, appDBFS: app, now: now)
+        let mute = recorder.micMuteState
+        if channels.mic, recorder.micCaptureGaveUp, !microphoneFailureWarningSent {
+            microphoneFailureWarningSent = true
+            notifier.notify(title: "Microphone Capture Stopped",
+                            body: "The call audio can still be saved. Check the selected input device.", urgency: .timeSensitive)
+        }
+        if channels.mic, mute == .unknown, !recorder.micCaptureGaveUp {
+            let since = unknownMuteSince ?? now
+            unknownMuteSince = since
+            if !muteWarningSent, now.timeIntervalSince(since) >= 8 {
+                muteWarningSent = true
+                notifier.notify(title: "Microphone Mute Status Unavailable",
+                                body: "Check the call window and Accessibility. The call audio can still be saved.",
+                                urgency: .timeSensitive)
+            }
+        } else {
+            unknownMuteSince = nil
+            muteWarningSent = false
+        }
+
+        let event = channelHealthMonitor.update(micDBFS: mic, appDBFS: app, now: now,
+                                                callMicrophoneMuted: mute == .muted)
         switch event {
         case let .started(channel, _):
             switch channel {
@@ -196,7 +223,9 @@ final class ChannelHealthController {
             }
             let gaveUp = channel == .mic ? recorder.micCaptureGaveUp : recorder.appCaptureGaveUp
             let alert = Self.captureAlert(channel: channel, gaveUp: gaveUp)
-            notifier.notify(title: alert.title, body: alert.body, urgency: alert.urgency)
+            if channel != .mic || !microphoneFailureWarningSent {
+                notifier.notify(title: alert.title, body: alert.body, urgency: alert.urgency)
+            }
 
         case .recovered:
             micSilentActive = false

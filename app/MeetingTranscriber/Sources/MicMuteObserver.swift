@@ -3,6 +3,7 @@ import ApplicationServices
 import AVFoundation
 import Foundation
 import OSLog
+import os
 
 /// All mutable state and AX references belong to one serial queue. stop() drains
 /// that queue; the audio callback never waits on UI automation. No AX writes.
@@ -25,6 +26,16 @@ final class MicMuteObserver: @unchecked Sendable {
     private let bundleID: String
     private var timer: (any DispatchSourceTimer)?
     private var samples: [MicMuteTimeline.Observation] = []
+    private let latest = OSAllocatedUnfairLock<MicMuteTimeline.Observation?>(initialState: nil)
+
+    var currentState: MicMuteTimeline.State? {
+        guard bundleID == Self.telemost || bundleID == "us.zoom.xos" else { return nil }
+        return latest.withLock { sample in
+            guard let sample, Self.now() - sample.timeSeconds <= 0.75 else { return .unknown }
+            return sample.state
+        }
+    }
+
     private var unknownCounts: [UnknownReason: Int] = [:]
     private var telemostControl: (window: AXUIElement, control: AXUIElement, foundAt: Double)?
 
@@ -75,7 +86,9 @@ final class MicMuteObserver: @unchecked Sendable {
         if let reason {
             unknownCounts[reason, default: 0] += 1
         }
-        samples.append(.init(timeSeconds: ended, state: reason == nil ? reading.state : .unknown))
+        let observation = MicMuteTimeline.Observation(timeSeconds: ended, state: reason == nil ? reading.state : .unknown)
+        samples.append(observation)
+        latest.withLock { $0 = observation }
     }
 
     private func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
