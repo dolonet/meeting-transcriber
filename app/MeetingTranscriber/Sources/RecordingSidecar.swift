@@ -31,6 +31,8 @@ struct RecordingSidecar: Codable {
     let appName: String
     let startedAt: Date
     let stoppedAt: Date
+    let appStartedAt: Date?
+    let micCaptureUnavailable: Bool?
     let participants: [String]
     let micDelaySeconds: TimeInterval
     let files: Files
@@ -57,7 +59,7 @@ struct RecordingSidecar: Codable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case version, title, appName, startedAt, stoppedAt
+        case version, title, appName, startedAt, stoppedAt, appStartedAt, micCaptureUnavailable
         case participants, micDelaySeconds, files, micMutePolicy, micMute
         case triggerRaw = "trigger"
     }
@@ -74,12 +76,15 @@ struct RecordingSidecar: Codable {
         appFilename: String?,
         micFilename: String?,
         micMute: MicMuteTimeline? = nil,
+        appStartedAt: Date? = nil,
     ) {
         self.version = Self.currentVersion
         self.title = title
         self.appName = appName
         self.startedAt = startedAt
         self.stoppedAt = stoppedAt
+        self.appStartedAt = appStartedAt
+        self.micCaptureUnavailable = micMute != nil && appFilename != nil && micFilename == nil ? true : nil
         self.participants = participants
         self.micDelaySeconds = micDelaySeconds
         self.triggerRaw = trigger.rawValue

@@ -15,6 +15,11 @@ private let logger = Logger(subsystem: "com.meetingtranscriber.audiotap", catego
 /// Attempts therefore run off the main queue, carry a generation, and are bounded
 /// by a deadline rather than only by a retry count.
 extension MicCaptureHandler {
+    func launchInitialAttempt(deviceUID: String?) {
+        guard case let .launchAttempt(generation) = arbiter.withLock({ $0.handle(.startRequested) }) else { return }
+        launchRestartAttempt(deviceUID: deviceUID, generation: generation, replacingEngine: false)
+    }
+
     /// A device change may launch at most one restart attempt, and the arbiter
     /// is what enforces that: an attempt already in flight may be wedged, and
     /// starting a second one would leak another thread into the same loop.
@@ -41,7 +46,7 @@ extension MicCaptureHandler {
     /// loop forever inside AVFAudio and cannot be cancelled, so the only way to
     /// find out is to stop waiting. `CaptureRestartRetryPolicy` still governs
     /// attempts that come back with an error; it never sees one that hangs.
-    private func launchRestartAttempt(deviceUID: String?, generation: Int) {
+    private func launchRestartAttempt(deviceUID: String?, generation: Int, replacingEngine: Bool = true) {
         if deviceUID == nil, let uid = selectedDeviceUID {
             logger.warning("Mic: selected device '\(uid)' no longer available, falling back to system default")
         }
@@ -57,8 +62,10 @@ extension MicCaptureHandler {
         // The attempt therefore carries nothing but its device and its generation.
         // It never reads `session`, so a stop running later on this same queue
         // cannot interleave with an adoption.
-        removeConfigChangeObserver()
-        session.teardown()
+        if replacingEngine {
+            removeConfigChangeObserver()
+            session.teardown()
+        }
 
         DispatchQueue.main.asyncAfter(deadline: .now() + RestartArbiter.attemptTimeout) { [weak self] in
             self?.handleAttemptTimeout(generation: generation)

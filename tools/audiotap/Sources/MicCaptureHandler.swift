@@ -182,6 +182,14 @@ public class MicCaptureHandler: @unchecked Sendable {
         installConfigChangeObserver()
     }
 
+    /// Starts the microphone without waiting for AVAudioEngine on the main queue.
+    /// A running app-audio track covers the session while this attempt is pending.
+    func startAlongsideApp(deviceUID: String?) {
+        selectedDeviceUID = deviceUID
+        installDeviceChangeListener()
+        launchInitialAttempt(deviceUID: deviceUID)
+    }
+
     /// Validate the live hardware format and derive a tap format that MATCHES
     /// the node's actual channel count. Issue #379: a device change to a
     /// multi-channel input (e.g. 24 kHz/1ch → 44.1 kHz/2ch) crashed because the

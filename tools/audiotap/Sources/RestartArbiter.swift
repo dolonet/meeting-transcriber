@@ -61,6 +61,7 @@ struct RestartArbiter: Equatable {
     enum Event: Equatable {
         /// Capture started (or restarted) successfully.
         case startSucceeded
+        case startRequested
         /// The default input device changed underneath us.
         case deviceChanged
         /// A launched attempt reported back. Carries its own generation so a
@@ -132,7 +133,7 @@ struct RestartArbiter: Equatable {
             phase = .capturing
             return .ignore
 
-        case (.capturing, .deviceChanged), (.capturing, .retryDue), (.backingOff, .retryDue):
+        case (.idle, .startRequested), (.capturing, .deviceChanged), (.capturing, .retryDue), (.backingOff, .retryDue):
             generation += 1
             phase = .attemptInFlight(generation: generation)
             return .launchAttempt(generation: generation)
@@ -176,7 +177,7 @@ struct RestartArbiter: Equatable {
         // A watchdog whose attempt already reported back, or any control event in
         // a sealed session.
         case (_, .attemptTimedOut), (_, .deviceChanged), (_, .startSucceeded),
-             (_, .stopRequested), (_, .retryDue), (_, .retryBudgetExhausted):
+             (_, .stopRequested), (_, .retryDue), (_, .retryBudgetExhausted), (_, .startRequested):
             return .ignore
         }
     }

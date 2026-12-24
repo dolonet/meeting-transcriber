@@ -23,9 +23,12 @@ protocol RecordingProvider {
     /// Default false so mocks that do not simulate capture failures stay quiet.
     var appCaptureGaveUp: Bool { get }
     var micCaptureGaveUp: Bool { get }
+    var micMuteState: MicMuteTimeline.State? { get }
 }
 
 extension RecordingProvider {
+    var micMuteState: MicMuteTimeline.State? { nil }
+
     var appLevelDBFS: Double {
         -120
     }

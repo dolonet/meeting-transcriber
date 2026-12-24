@@ -90,21 +90,13 @@ public class AudioCaptureSession {
                 liveSink: config.micLiveSink,
                 debugFault: config.micDebugFault,
             )
-            do {
+            mic.onGiveUp = { [weak self] in self?.micCaptureGaveUp = true }
+            if appCapture != nil {
+                mic.startAlongsideApp(deviceUID: config.micDeviceUID)
+            } else {
                 try mic.start(deviceUID: config.micDeviceUID)
-                mic.onGiveUp = { [weak self] in self?.micCaptureGaveUp = true }
-                micCapture = mic
-            } catch {
-                // With an app track this is a degradation and the recording is
-                // still worth keeping, which is why it has always been
-                // swallowed. Without one the microphone IS the recording, so
-                // the same swallow would hand back a session that captures
-                // nothing while reporting success. Nothing to tear down on the
-                // way out: reaching here with no app capture means none was
-                // ever started, so no file handle was opened either.
-                guard appCapture != nil else { throw error }
-                logger.error("Failed to start mic capture: \(error.localizedDescription, privacy: .public). Continuing with app audio only.")
             }
+            micCapture = mic
         }
 
         logger.info("Capture session started (PIDs \(self.config.pids), rate: \(self.config.sampleRate), channels: \(self.config.channels))")
@@ -141,7 +133,7 @@ public class AudioCaptureSession {
                 channels: appCapture?.outputChannels ?? 0,
             ),
             mic: .init(
-                recorded: micCapture != nil,
+                recorded: (micCapture?.firstFrameTime ?? 0) > 0,
                 firstFrameTicks: micCapture?.firstFrameTime ?? 0,
                 timelineOriginSeconds: micCapture?.timelineAnchor.reliableOriginSeconds,
             ),

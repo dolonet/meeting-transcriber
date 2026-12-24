@@ -673,12 +673,13 @@ The overlay lives over the *currently active* animation (idle, recording, transc
 
 New sidecars carry `micMutePolicy` and `micMute`. For app + microphone captures,
 `confirmed-unmuted-v1` records read-only Accessibility observations of the local
-Zoom menu action (`onMuteAudio:`) or Telemost microphone checkbox. Unsupported
-apps, disabled or missing controls, conflicts, slow scans and missing permission
-produce `unknown`. A fresh AX tree is read every 250 ms; no previous unmuted state
-is reused. The enabled Zoom audio action is required: a visible but disabled
-command cannot authorise audio. Menu titles are explicitly allowlisted; other
-locales fail closed.
+Zoom menu action (`onMuteAudio:`) or the current Telemost microphone control.
+Both poll every 250 ms. Telemost limits discovery to the active window and
+reuses a control for up to two seconds while it still belongs to that window.
+Each poll reads the current state from the control. Disabled or missing controls,
+conflicts, slow scans and missing permission produce `unknown`. The recorder
+logs counts by reason when the recording ends. The Zoom action must be enabled.
+Both apps fail closed when button or menu labels are unrecognised.
 
 `micMute` contains `schemaVersion: 1`, `clock: "microphone-seconds"`, `bundleID`
 and `observations: [{timeSeconds, state}]`. Times use hardware host time relative
@@ -687,6 +688,13 @@ clock inserts silence for normal device restart gaps. Corrupt timestamps or larg
 backwards jumps invalidate the origin; an invalid/missing origin yields an empty
 timeline. Recovery without observations also yields an empty timeline for dual
 tracks. Single-source recordings explicitly use `not-applicable`.
+
+Dual-source startup begins recording the app while the microphone opens on the
+bounded engine queue. If the microphone attempt expires, the app track keeps
+recording. Each track keeps its first-frame clock. The sidecar includes the app
+track’s `appStartedAt` and flags a requested microphone that produced no frames.
+While recording, an extended `unknown` mute state and a failed mic capture
+produce separate notifications. A confirmed mute is expected silence.
 
 The recorder preserves raw audio. The Notum importer must be upgraded to accept
 v2 + v3 **before** installing this writer. It masks the microphone before upload,

@@ -30,6 +30,7 @@ class DualSourceRecorder: RecordingProvider {
     /// which is what removes the `@available` gate from this property — the
     /// reason the storage used to be a type-erased `AnyObject` plus a cast.
     private var captureSession: (any AudioCapturing)?
+    private var startHostSeconds: Double?
     private(set) var isRecording = false
     private(set) var recordingStartDate: Date = .distantPast
     private var startTimestamp: String?
@@ -46,6 +47,8 @@ class DualSourceRecorder: RecordingProvider {
     var appCaptureGaveUp: Bool {
         captureSession?.appCaptureGaveUp ?? false
     }
+
+    var micMuteState: MicMuteTimeline.State? { muteObserver?.currentState }
 
     var micCaptureGaveUp: Bool {
         captureSession?.micCaptureGaveUp ?? false
@@ -380,6 +383,8 @@ class DualSourceRecorder: RecordingProvider {
 
         try FileManager.default.createDirectory(at: recordingsDir, withIntermediateDirectories: true)
 
+        let wallStart = Date()
+        let hostStart = AVAudioTime.seconds(forHostTime: mach_absolute_time())
         let ts = Self.timestamp()
         startTimestamp = ts
 
@@ -440,7 +445,8 @@ class DualSourceRecorder: RecordingProvider {
         captureSession = session
 
         isRecording = true
-        recordingStartDate = Date()
+        recordingStartDate = wallStart
+        startHostSeconds = hostStart
 
         logger.info("Recording started: \(source.logDescription), \(self.recordRate) Hz, \(self.appChannels)ch")
     }
@@ -466,6 +472,15 @@ class DualSourceRecorder: RecordingProvider {
 
         let ts = startTimestamp ?? Self.timestamp()
         startTimestamp = nil
+        let hostStart = startHostSeconds
+        startHostSeconds = nil
+        func dateAtCaptureOrigin(_ origin: Double?) -> Date? {
+            guard let origin, let hostStart, origin.isFinite else { return nil }
+            return recordingStartDate.addingTimeInterval(origin - hostStart)
+        }
+        let appStartedAt = dateAtCaptureOrigin(captureResult.appTimelineOriginSeconds)
+        let micStartedAt = dateAtCaptureOrigin(captureResult.micTimelineOriginSeconds)
+        let firstAudio = [appStartedAt, micStartedAt].compactMap { $0 }.min() ?? recordingStartDate
 
         // The capture session writes 16 kHz mono (in-IOProc resample), so that —
         // not the device-facing recordRate/appChannels — is the expected file
@@ -475,11 +490,12 @@ class DualSourceRecorder: RecordingProvider {
             from: captureResult,
             recordingsDir: recordingsDir,
             timestamp: ts,
-            recordingStartDate: recordingStartDate,
+            recordingStartDate: firstAudio,
             format: CaptureFormat(requestedChannels: 1, requestedRate: targetRate, targetRate: targetRate),
         )
 
         recording.micMute = micMute
+        recording.appStartedAt = appStartedAt
 
         // Dropped only once the mix exists, exactly where `buildRecording`
         // drops the raw app temp. A stop whose mix write fails has not
