@@ -117,6 +117,32 @@ final class MicCaptureHandlerWedgeTests: XCTestCase {
 
     // MARK: -
 
+    func testInitialMicCaptureAlongsideAppHasABoundedStartup() throws {
+        let pending = WedgingSession()
+        pending.shouldWedge = true
+        let (handler, url) = makeHandler(sessions: [WedgingSession(), pending])
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let gaveUp = expectation(description: "initial mic attempt expired")
+        handler.onGiveUp = { gaveUp.fulfill() }
+        handler.startAlongsideApp(deviceUID: nil)
+        wait(for: [pending.entered], timeout: 2)
+
+        let mainIsAlive = expectation(description: "main queue still services work")
+        DispatchQueue.main.async { mainIsAlive.fulfill() }
+        wait(for: [mainIsAlive], timeout: 2)
+        wait(for: [gaveUp], timeout: RestartArbiter.attemptTimeout + 2)
+        XCTAssertFalse(pending.calls.contains("teardown"))
+
+        handler.stop()
+        pending.release()
+        let settled = expectation(description: "late initial attempt settled")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { settled.fulfill() }
+        wait(for: [settled], timeout: 4)
+        XCTAssertTrue(pending.calls.contains("teardown"))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+    }
+
     func testAWedgedAttemptDoesNotBlockTheMainThread() throws {
         // The whole point of the fix: one stuck CoreAudio call must cost the
         // microphone track, not the application.
